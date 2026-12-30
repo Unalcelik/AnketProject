@@ -5,9 +5,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}AnketProject{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 </head>
 <body>
+    <a href="#main-content" class="skip-link">İçeriğe geç</a>
+
     <header class="site-header">
         <div class="container header-inner">
             <a href="{% url 'polls:home' %}" class="brand">AnketProject</a>
@@ -15,7 +20,7 @@
                 {% if request.user.is_authenticated %}
                     <a href="{% url 'polls:create' %}" class="btn btn-primary btn-sm">Yeni Anket</a>
                     <a href="{% url 'polls:my_polls' %}" class="nav-link">Anketlerim</a>
-                    <span class="nav-username">{{ request.user.username }}</span>
+                    <span class="nav-username" aria-label="Oturum açan kullanıcı">@{{ request.user.username }}</span>
                     <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-ghost btn-sm">Çıkış Yap</button>
@@ -28,7 +33,7 @@
         </div>
     </header>
 
-    <main class="container main-content">
+    <main id="main-content" class="container main-content" tabindex="-1">
         {% block content %}{% endblock %}
     </main>
 

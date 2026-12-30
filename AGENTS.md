@@ -21,7 +21,7 @@ Kullanıcıların kararsız kaldıkları konularda ("Bugün döner mi yesem, ha�
 - [x] Faz 2: Üyelik (kayıt, giriş, çıkış)
 - [x] Faz 3: Anket oluşturma, listeleme ve silme
 - [x] Faz 4: Oylama ve sonuçlar
-- [ ] Faz 5: Arayüz cilası ve erişilebilirlik
+- [x] Faz 5: Arayüz cilası ve erişilebilirlik
 - [ ] Faz 6: Supabase ve Vercel ile canlıya alma
 
 ---

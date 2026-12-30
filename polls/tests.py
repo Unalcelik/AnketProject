@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
+from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 
@@ -356,3 +357,52 @@ class VoteTests(TestCase):
         self.assertTrue(payload["already_voted"])
         self.assertEqual(payload["selected"], self.opt1.pk)
         self.assertEqual(payload["total"], 0)
+
+
+class UIAndAccessibilityTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="ui@example.com",
+            username="ui_tester",
+            password="GucluParola123!",
+        )
+
+    def test_base_template_includes_font_and_skip_link(self):
+        response = self.client.get(reverse("polls:home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Plus+Jakarta+Sans")
+        self.assertContains(response, 'href="#main-content"')
+        self.assertContains(response, "İçeriğe geç")
+
+    def test_five_option_poll_renders_five_color_indices_before_and_after_vote(self):
+        poll = Poll.objects.create(author=self.user, question="Hangi rengi seçersin?")
+        options = [
+            Option.objects.create(poll=poll, text=f"Seçenek {i + 1}", position=i)
+            for i in range(5)
+        ]
+        detail_url = reverse("polls:detail", kwargs={"poll_id": poll.pk})
+
+        before = self.client.get(detail_url)
+        for i in range(5):
+            self.assertContains(before, f'data-option-index="{i}"')
+
+        self.client.post(
+            reverse("polls:vote", kwargs={"poll_id": poll.pk}),
+            {"option_id": options[2].pk},
+        )
+        after = self.client.get(detail_url)
+        for i in range(5):
+            self.assertContains(after, f'data-option-index="{i}"')
+        self.assertContains(after, "✓")
+
+    def test_custom_404_and_500_templates_render(self):
+        not_found = self.client.get("/olmayan-bir-sayfa/")
+        self.assertEqual(not_found.status_code, 404)
+
+        rendered_404 = render_to_string("404.html")
+        self.assertIn("Aradığın sayfa bulunamadı.", rendered_404)
+        self.assertIn("Ana Sayfaya Dön", rendered_404)
+
+        rendered_500 = render_to_string("500.html")
+        self.assertIn("Beklenmeyen bir hata oluştu.", rendered_500)
+        self.assertIn('href="/"', rendered_500)

@@ -108,6 +108,12 @@
                     if (totalEl) {
                         totalEl.textContent = payload.total + " oy";
                     }
+                    const liveEl = voteArea.querySelector(".vote-live-status");
+                    if (liveEl) {
+                        liveEl.textContent = payload.already_voted
+                            ? "Bu ankete daha önce oy verdiniz. Güncel sonuçlar gösteriliyor."
+                            : "Oyunuz kaydedildi. Toplam " + payload.total + " oy.";
+                    }
                 }
             } catch (_err) {
                 buttons.forEach((btn) => {

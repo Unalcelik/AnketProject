@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Sayfa Bulunamadı (404) — AnketProject{% endblock %}
+
+{% block content %}
+<section class="empty-state">
+    <span class="error-code" aria-hidden="true">404</span>
+    <h1>Aradığın sayfa bulunamadı.</h1>
+    <p class="empty-subtitle">Bu anket silinmiş olabilir ya da bağlantı hatalı görünüyor.</p>
+    <a href="{% url 'polls:home' %}" class="btn btn-primary">Ana Sayfaya Dön</a>
+</section>
+{% endblock %}
