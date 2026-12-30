@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Anketi Sil — AnketProject{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h1>Anketi Silmek İstediğine Emin misin?</h1>
+    <p class="card-subtitle">Bu işlem geri alınamaz. Aşağıdaki anket kalıcı olarak silinecektir:</p>
+
+    <blockquote class="delete-preview">{{ poll.question }}</blockquote>
+
+    <form method="post" class="form-actions">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger">Evet, Kalıcı Olarak Sil</button>
+        <a href="{% url 'polls:detail' poll.pk %}" class="btn btn-ghost">Vazgeç</a>
+    </form>
+</section>
+{% endblock %}

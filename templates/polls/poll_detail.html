@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}{{ poll.question }} — AnketProject{% endblock %}
+
+{% block content %}
+<article class="card poll-detail">
+    <div class="poll-meta">
+        <span class="poll-author">@{{ poll.author.username }}</span>
+        <time datetime="{{ poll.created_at|date:'c' }}">{{ poll.created_at|date:"d.m.Y H:i" }}</time>
+    </div>
+
+    <h1 class="poll-detail-question">{{ poll.question }}</h1>
+
+    <ul class="option-detail-list">
+        {% for option in poll.options.all %}
+            <li class="option-detail-item">{{ option.text }}</li>
+        {% endfor %}
+    </ul>
+
+    <div class="poll-actions">
+        <a href="{% url 'polls:home' %}" class="nav-link">← Tüm Anketler</a>
+        {% if request.user.is_authenticated and request.user.id == poll.author_id %}
+            <a href="{% url 'polls:delete' poll.pk %}" class="btn btn-danger btn-sm">Anketi Sil</a>
+        {% endif %}
+    </div>
+</article>
+{% endblock %}

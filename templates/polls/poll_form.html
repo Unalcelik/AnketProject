@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Yeni Anket — AnketProject{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h1>Yeni Anket Oluştur</h1>
+    <p class="card-subtitle">Sorunu yaz, en az 2 en fazla 5 seçenek ekle.</p>
+
+    <form method="post" class="poll-form" id="poll-create-form">
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="form-errors" role="alert">
+            {% for error in form.non_field_errors %}
+                <p>{{ error }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="form-errors" id="poll-client-error" role="alert" hidden></div>
+
+        <div class="form-group">
+            <label for="{{ form.question.id_for_label }}">{{ form.question.label }}</label>
+            {{ form.question }}
+            {% if form.question.errors %}
+            <ul class="field-errors" role="alert">
+                {% for error in form.question.errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+
+        <fieldset class="options-fieldset">
+            <legend>Seçenekler (2–5 arası)</legend>
+            <div id="options-container" class="options-container">
+                {% for option_value in form.option_values %}
+                <div class="option-row">
+                    <input
+                        type="text"
+                        name="options"
+                        value="{{ option_value }}"
+                        maxlength="80"
+                        placeholder="Seçenek {{ forloop.counter }}"
+                        aria-label="Seçenek {{ forloop.counter }}"
+                        {% if forloop.counter <= 2 %}required{% endif %}
+                    >
+                    <button
+                        type="button"
+                        class="btn btn-ghost btn-sm remove-option-btn"
+                        aria-label="Seçeneği kaldır"
+                        {% if form.option_values|length <= 2 %}disabled{% endif %}
+                    >Kaldır</button>
+                </div>
+                {% endfor %}
+            </div>
+
+            <button type="button" id="add-option-btn" class="btn btn-ghost btn-sm">
+                + Seçenek Ekle
+            </button>
+        </fieldset>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Anketi Yayınla</button>
+            <a href="{% url 'polls:home' %}" class="btn btn-ghost">Vazgeç</a>
+        </div>
+    </form>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/poll_form.js' %}" defer></script>
+{% endblock %}

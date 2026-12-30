@@ -19,7 +19,7 @@ Kullanıcıların kararsız kaldıkları konularda ("Bugün döner mi yesem, ha�
 ### Faz Durumu
 - [x] Faz 1: Proje iskeleti ve özel kullanıcı modeli
 - [x] Faz 2: Üyelik (kayıt, giriş, çıkış)
-- [ ] Faz 3: Anket oluşturma, listeleme ve silme
+- [x] Faz 3: Anket oluşturma, listeleme ve silme
 - [ ] Faz 4: Oylama ve sonuçlar
 - [ ] Faz 5: Arayüz cilası ve erişilebilirlik
 - [ ] Faz 6: Supabase ve Vercel ile canlıya alma

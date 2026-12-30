@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Anketlerim — AnketProject{% endblock %}
+
+{% block content %}
+<section class="feed-header">
+    <h1>Anketlerim</h1>
+    <a href="{% url 'polls:create' %}" class="btn btn-primary btn-sm">Yeni Anket</a>
+</section>
+
+{% if page_obj.object_list %}
+    <div class="poll-list">
+        {% for poll in page_obj %}
+        <article class="poll-card">
+            <div class="poll-meta">
+                <span class="poll-author">@{{ poll.author.username }}</span>
+                <time datetime="{{ poll.created_at|date:'c' }}">{{ poll.created_at|date:"d.m.Y H:i" }}</time>
+            </div>
+            <h2 class="poll-question">
+                <a href="{% url 'polls:detail' poll.pk %}">{{ poll.question }}</a>
+            </h2>
+            <ul class="option-preview-list">
+                {% for option in poll.options.all %}
+                    <li class="option-preview-item">{{ option.text }}</li>
+                {% endfor %}
+            </ul>
+            <div class="poll-actions">
+                <a href="{% url 'polls:detail' poll.pk %}" class="nav-link">Detayı Gör</a>
+                <a href="{% url 'polls:delete' poll.pk %}" class="link-danger">Sil</a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <nav class="pagination" aria-label="Sayfalama">
+        {% if page_obj.has_previous %}
+            <a href="?sayfa={{ page_obj.previous_page_number }}" class="btn btn-ghost btn-sm">Önceki</a>
+        {% endif %}
+        <span class="pagination-info">Sayfa {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+            <a href="?sayfa={{ page_obj.next_page_number }}" class="btn btn-ghost btn-sm">Sonraki</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+{% else %}
+    <section class="empty-state">
+        <h2>Henüz anket oluşturmadın.</h2>
+        <p class="empty-subtitle">İlk anketini oluşturup topluluktan fikir alabilirsin.</p>
+        <a href="{% url 'polls:create' %}" class="btn btn-primary">Anket Oluştur</a>
+    </section>
+{% endif %}
+{% endblock %}
