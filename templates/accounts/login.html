@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Giriş Yap — AnketProject{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+    <h1>Giriş Yap</h1>
+    <p class="auth-subtitle">E-posta adresin ve parolanla devam et.</p>
+
+    <form method="post" class="auth-form">
+        {% csrf_token %}
+        {% if next %}
+            <input type="hidden" name="next" value="{{ next }}">
+        {% endif %}
+
+        {% if form.non_field_errors %}
+        <div class="form-errors" role="alert">
+            {% for error in form.non_field_errors %}
+                <p>{{ error }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% for field in form %}
+        <div class="form-group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}
+            <ul class="field-errors" role="alert">
+                {% for error in field.errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <button type="submit" class="btn btn-primary btn-block">Giriş Yap</button>
+    </form>
+
+    <p class="auth-footer">
+        Hesabın yok mu? <a href="{% url 'accounts:register' %}">Kayıt Ol</a>
+    </p>
+</section>
+{% endblock %}
