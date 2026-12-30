@@ -1,0 +1,38 @@
+<div class="poll-vote-area" data-poll-id="{{ poll.pk }}">
+    {% if poll.has_voted %}
+        <ul class="poll-results" aria-label="Anket sonuçları">
+            {% for option in poll.options.all %}
+            <li class="result-item{% if option.is_selected %} is-selected{% endif %}" data-option-index="{{ forloop.counter0 }}">
+                <div class="result-bar" style="width: {{ option.percent }}%" aria-hidden="true"></div>
+                <div class="result-content">
+                    <span class="result-text">
+                        {% if option.is_selected %}<span class="selected-mark" aria-label="Seçiminiz">✓ </span>{% endif %}{{ option.text }}
+                    </span>
+                    <span class="result-stats">{{ option.vote_count }} oy ({{ option.percent }}%)</span>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <form method="post" action="{% url 'polls:vote' poll.pk %}" class="vote-form" data-poll-id="{{ poll.pk }}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="vote-options">
+                {% for option in poll.options.all %}
+                <button
+                    type="submit"
+                    name="option_id"
+                    value="{{ option.pk }}"
+                    class="vote-option-btn"
+                    data-option-id="{{ option.pk }}"
+                    data-option-index="{{ forloop.counter0 }}"
+                    data-option-text="{{ option.text }}"
+                >{{ option.text }}</button>
+                {% endfor %}
+            </div>
+            <p class="vote-error" role="alert" hidden></p>
+        </form>
+    {% endif %}
+
+    <p class="poll-total-votes">{{ poll.total_votes }} oy</p>
+</div>

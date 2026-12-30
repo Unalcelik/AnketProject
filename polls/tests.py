@@ -1,8 +1,12 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Option, Poll
+from .models import Option, Poll, Vote
+from .views import VOTER_TOKEN_COOKIE, _calculate_percent
 
 User = get_user_model()
 
@@ -188,3 +192,167 @@ class PollTests(TestCase):
         self.assertEqual(my_res.status_code, 200)
         self.assertContains(my_res, self.user.username)
         self.assertNotContains(my_res, self.user.email)
+
+
+class VoteTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            email="sahip@example.com",
+            username="sahip_01",
+            password="GucluParola123!",
+        )
+        self.member = User.objects.create_user(
+            email="uye@example.com",
+            username="uye_02",
+            password="GucluParola123!",
+        )
+        self.poll = Poll.objects.create(
+            author=self.owner,
+            question="Bugün döner mi yesem, haşlama mı?",
+        )
+        self.opt1 = Option.objects.create(poll=self.poll, text="Döner", position=0)
+        self.opt2 = Option.objects.create(poll=self.poll, text="Haşlama", position=1)
+        self.vote_url = reverse("polls:vote", kwargs={"poll_id": self.poll.pk})
+        self.detail_url = reverse("polls:detail", kwargs={"poll_id": self.poll.pk})
+
+    def test_zero_vote_state_hides_percentages_and_calculates_zero(self):
+        self.assertEqual(_calculate_percent(0, 0), 0)
+        response = self.client.get(self.detail_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "0 oy")
+        self.assertContains(response, "vote-form")
+        self.assertNotContains(response, "poll-results")
+
+    def test_vote_requires_post(self):
+        response = self.client.get(self.vote_url)
+        self.assertEqual(response.status_code, 405)
+
+    def test_guest_vote_without_js_redirects_sets_signed_cookie_and_persists_results(self):
+        response = self.client.post(
+            self.vote_url,
+            {"option_id": self.opt1.pk, "next": self.detail_url},
+        )
+        self.assertRedirects(response, self.detail_url)
+        self.assertIn(VOTER_TOKEN_COOKIE, response.cookies)
+        cookie = response.cookies[VOTER_TOKEN_COOKIE]
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Lax")
+        self.assertEqual(Vote.objects.count(), 1)
+
+        detail_res = self.client.get(self.detail_url)
+        self.assertContains(detail_res, "poll-results")
+        self.assertContains(detail_res, "1 oy (100%)")
+        self.assertContains(detail_res, "0 oy (0%)")
+        self.assertContains(detail_res, "✓")
+
+    def test_guest_vote_json_and_duplicate_vote_prevention(self):
+        first = self.client.post(
+            self.vote_url,
+            {"option_id": self.opt1.pk},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(first.status_code, 200)
+        data1 = first.json()
+        self.assertEqual(data1["total"], 1)
+        self.assertEqual(data1["selected"], self.opt1.pk)
+        self.assertFalse(data1["already_voted"])
+        self.assertEqual(
+            data1["options"],
+            [
+                {"id": self.opt1.pk, "votes": 1, "percent": 100},
+                {"id": self.opt2.pk, "votes": 0, "percent": 0},
+            ],
+        )
+        self.assertNotIn("sahip@example.com", first.content.decode("utf-8"))
+
+        second = self.client.post(
+            self.vote_url,
+            {"option_id": self.opt2.pk},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(second.status_code, 200)
+        data2 = second.json()
+        self.assertEqual(Vote.objects.count(), 1)
+        self.assertTrue(data2["already_voted"])
+        self.assertEqual(data2["selected"], self.opt1.pk)
+        self.assertEqual(data2["total"], 1)
+
+    def test_owner_can_vote_and_member_cannot_double_vote(self):
+        self.client.force_login(self.owner)
+        first = self.client.post(
+            self.vote_url,
+            {"option_id": self.opt2.pk},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(first.status_code, 200)
+        self.assertFalse(first.json()["already_voted"])
+        self.assertEqual(Vote.objects.get().user, self.owner)
+
+        # Even if cookies are cleared, authenticated user cannot vote twice on same poll
+        self.client.cookies.pop(VOTER_TOKEN_COOKIE, None)
+        second = self.client.post(
+            self.vote_url,
+            {"option_id": self.opt1.pk},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(second.status_code, 200)
+        self.assertTrue(second.json()["already_voted"])
+        self.assertEqual(second.json()["selected"], self.opt2.pk)
+        self.assertEqual(Vote.objects.count(), 1)
+
+    def test_guest_to_member_transition_prevents_second_vote(self):
+        # First vote as guest
+        guest_res = self.client.post(
+            self.vote_url,
+            {"option_id": self.opt1.pk},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(guest_res.status_code, 200)
+        self.assertFalse(guest_res.json()["already_voted"])
+
+        # Then log in as a member keeping the same browser cookie
+        self.client.force_login(self.member)
+        detail_res = self.client.get(self.detail_url)
+        self.assertContains(detail_res, "poll-results")
+
+        second = self.client.post(
+            self.vote_url,
+            {"option_id": self.opt2.pk},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(second.status_code, 200)
+        self.assertTrue(second.json()["already_voted"])
+        self.assertEqual(second.json()["selected"], self.opt1.pk)
+        self.assertEqual(Vote.objects.count(), 1)
+
+    def test_option_from_another_poll_returns_400(self):
+        other_poll = Poll.objects.create(author=self.owner, question="Başka bir anket?")
+        other_opt = Option.objects.create(poll=other_poll, text="Başka seçenek", position=0)
+
+        res_html = self.client.post(self.vote_url, {"option_id": other_opt.pk})
+        self.assertEqual(res_html.status_code, 400)
+
+        res_json = self.client.post(
+            self.vote_url,
+            {"option_id": other_opt.pk},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(res_json.status_code, 400)
+
+        res_missing = self.client.post(self.vote_url, {}, HTTP_ACCEPT="application/json")
+        self.assertEqual(res_missing.status_code, 400)
+        self.assertEqual(Vote.objects.count(), 0)
+
+    def test_concurrent_integrity_error_is_handled_gracefully(self):
+        self.client.force_login(self.member)
+        with patch.object(Vote.objects, "create", side_effect=IntegrityError("duplicate")):
+            response = self.client.post(
+                self.vote_url,
+                {"option_id": self.opt1.pk},
+                HTTP_ACCEPT="application/json",
+            )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertTrue(payload["already_voted"])
+        self.assertEqual(payload["selected"], self.opt1.pk)
+        self.assertEqual(payload["total"], 0)
