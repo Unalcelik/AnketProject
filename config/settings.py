@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -26,17 +27,18 @@ def _env_list(name: str, default: list[str] | None = None) -> list[str]:
 
 
 DEBUG = _env_bool("DEBUG", default=False)
+TESTING = "test" in sys.argv
 
 SECRET_KEY = os.environ.get("SECRET_KEY")
 if not SECRET_KEY:
-    if DEBUG:
+    if DEBUG or TESTING:
         SECRET_KEY = "django-insecure-local-dev-only-set-secret-key-in-env"
     else:
         raise ImproperlyConfigured("SECRET_KEY ortam değişkeni tanımlı olmalıdır.")
 
 ALLOWED_HOSTS = _env_list(
     "ALLOWED_HOSTS",
-    default=["localhost", "127.0.0.1"] if DEBUG else [],
+    default=["localhost", "127.0.0.1"] if (DEBUG or TESTING) else [],
 )
 
 CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS", default=[])
@@ -54,6 +56,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -83,9 +86,15 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 if DATABASE_URL:
-    DATABASES = {
-        "default": dj_database_url.parse(DATABASE_URL),
-    }
+    db_config = dj_database_url.parse(DATABASE_URL)
+    if db_config.get("ENGINE") == "django.db.backends.postgresql":
+        db_config["CONN_MAX_AGE"] = 0
+        db_config["DISABLE_SERVER_SIDE_CURSORS"] = True
+        db_options = dict(db_config.get("OPTIONS") or {})
+        db_options["sslmode"] = "require"
+        db_options["prepare_threshold"] = None
+        db_config["OPTIONS"] = db_options
+    DATABASES = {"default": db_config}
 else:
     DATABASES = {
         "default": {
@@ -119,14 +128,30 @@ TIME_ZONE = "Europe/Istanbul"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if (DEBUG or TESTING)
+            else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        ),
+    },
+}
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-if not DEBUG:
+if not DEBUG and not TESTING:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
